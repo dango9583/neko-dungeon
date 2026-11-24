@@ -1,0 +1,6 @@
+{
+  "name": "NEKO DUNGEON",
+  "description": "可愛い猫のダンジョン探索ローグライクゲーム。階層を進みアイテムを駆使してボスを目指そう！",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
