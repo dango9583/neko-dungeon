@@ -130,6 +130,9 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
             ctx.fillStyle = '#3b3b38';
             ctx.fillRect(px, py, tileSize, tileSize);
             drawSprite(variation, px, py, tileSize, tileSize);
+            const themeTint = floor === 30 ? 'rgba(150, 35, 15, 0.38)' : floor < 10 ? 'rgba(55, 75, 45, 0.12)' : floor < 20 ? 'rgba(45, 145, 210, 0.30)' : floor < 30 ? 'rgba(225, 65, 20, 0.30)' : floor < 40 ? 'rgba(100, 55, 165, 0.30)' : `hsla(${(Math.floor((floor - 1) / 10) * 37) % 360}, 48%, 48%, 0.27)`;
+            ctx.fillStyle = themeTint;
+            ctx.fillRect(px, py, tileSize, tileSize);
 
             if (tile === 'STAIRS') {
               drawSprite(GAME_SPRITES.tiles.stairs, px + tileSize * 0.04, py + tileSize * 0.04, tileSize * 0.92, tileSize * 0.92);

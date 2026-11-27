@@ -29,6 +29,8 @@ import { GameOverModal } from './components/GameOverModal';
 import { GameClearModal } from './components/GameClearModal';
 
 export default function App() {
+  const [bestFloor, setBestFloor] = useState(() => Number(localStorage.getItem('neko-dungeon-best-floor') || 1));
+  const [cleared30, setCleared30] = useState(() => localStorage.getItem('neko-dungeon-cleared-30') === 'true');
   const [gameState, setGameState] = useState<GameState>('TITLE');
   const [floor, setFloor] = useState<number>(1);
 
@@ -162,6 +164,16 @@ export default function App() {
       updateVisibilityState(dungeon.grid, dungeon.width, dungeon.height, { x: newP.x, y: newP.y }, dungeon.rooms, false);
 
       setFloor(targetFloor);
+      setBestFloor((best) => {
+        const next = Math.max(best, targetFloor);
+        localStorage.setItem('neko-dungeon-best-floor', String(next));
+        return next;
+      });
+      if (targetFloor === 30 && !cleared30) {
+        setCleared30(true);
+        localStorage.setItem('neko-dungeon-cleared-30', 'true');
+        setGameState('GAME_CLEAR');
+      }
       soundManager.playStairs();
       addLog(`【${targetFloor}階】へ進んだ！`, 'stairs');
       showToast(`【${targetFloor}階】へ進んだ！`);
@@ -172,7 +184,7 @@ export default function App() {
         showToast(`${bossName}が待ち受ける階`);
       }
     },
-    [addLog, showToast, updateVisibilityState]
+    [addLog, showToast, updateVisibilityState, cleared30]
   );
 
   const revealBossStairs = useCallback((boss: Enemy, currentGrid: Grid) => {
@@ -198,6 +210,23 @@ export default function App() {
     soundManager.playMeow();
     setupFloor(1, { ...INITIAL_PLAYER, x: 1, y: 1 });
   }, [setupFloor]);
+
+  const handleResumeGame = () => {
+    try {
+      const raw = localStorage.getItem('neko-dungeon-save');
+      if (!raw) return;
+      const save = JSON.parse(raw);
+      if (save.version !== 1 || !Array.isArray(save.grid) || !save.player) throw new Error('invalid save');
+      setFloor(save.floor); setPlayer(save.player); setInventory((save.inventory || []).filter((item: Item) => item.spriteKey !== 'key' && item.spriteKey !== 'charm')); setEnemies(save.enemies || []);
+      setItems((save.items || []).filter((item: Item) => item.spriteKey !== 'key' && item.spriteKey !== 'charm'));
+      setTraps(save.traps || []); setGrid(save.grid); setGridWidth(save.gridWidth); setGridHeight(save.gridHeight);
+      setStairsPos(save.stairsPos); setRooms(save.rooms || []); setExploredGrid(save.exploredGrid || []);
+      setTurnCount(save.turnCount || 0); setCleared30(Boolean(save.cleared30)); setBestFloor(Math.max(bestFloor, save.bestFloor || 1));
+      setGameState('PLAYING'); updateVisibilityState(save.grid, save.gridWidth, save.gridHeight, save.player, save.rooms || [], false);
+    } catch {
+      showToast('保存データを読み込めませんでした');
+    }
+  };
 
   const handleToggleMute = () => {
     const muted = soundManager.toggleMute();
@@ -289,7 +318,10 @@ export default function App() {
         const isAdjacent = Math.abs(enemy.x - updatedPlayer.x) + Math.abs(enemy.y - updatedPlayer.y) === 1;
 
         const distance = Math.abs(enemy.x - updatedPlayer.x) + Math.abs(enemy.y - updatedPlayer.y);
-        const canFireRanged = enemy.behavior === 'ranged' && isVisibleToPlayer && distance <= 4 &&
+        const sameRow = enemy.y === updatedPlayer.y;
+        const sameColumn = enemy.x === updatedPlayer.x;
+        const rangedDistance = Math.abs(enemy.x - updatedPlayer.x) + Math.abs(enemy.y - updatedPlayer.y);
+        const canFireRanged = enemy.behavior === 'ranged' && isVisibleToPlayer && (sameRow || sameColumn) && rangedDistance <= 2 &&
           hasLineOfSight(currentGrid, enemy.x, enemy.y, updatedPlayer.x, updatedPlayer.y);
 
         if ((isAdjacent || canFireRanged) && !enemy.isConfused) {
@@ -713,7 +745,17 @@ export default function App() {
       }
     }
     else if (item.category === 'pot') {
-      if (item.spriteKey === 'healing_pot') {
+      if (item.spriteKey === 'empty_pot') {
+        try {
+          localStorage.setItem('neko-dungeon-save', JSON.stringify({ version: 1, floor, player: updatedPlayer, inventory: updatedInventory.filter((entry) => entry.spriteKey !== 'key' && entry.spriteKey !== 'charm'), enemies, items: items.filter((entry) => entry.spriteKey !== 'key' && entry.spriteKey !== 'charm'), traps, grid, gridWidth, gridHeight, stairsPos, rooms, exploredGrid, turnCount, cleared30, bestFloor }));
+          addLog('保存の壺に冒険の記録を保存した！', 'item');
+          showToast('冒険を保存しました');
+        } catch {
+          updatedInventory = inventory;
+          addLog('保存に失敗した。空き容量やブラウザー設定を確認してください。', 'warning');
+          showToast('保存に失敗しました');
+        }
+      } else if (item.spriteKey === 'healing_pot') {
         const heal = item.healAmount || 45;
         const actualHeal = Math.min(updatedPlayer.maxHp - updatedPlayer.hp, heal);
         updatedPlayer.hp = Math.min(updatedPlayer.maxHp, updatedPlayer.hp + heal);
@@ -729,7 +771,7 @@ export default function App() {
         updatedPlayer.def += 1;
         addLog(`${item.name}を装備した。防御力が1上がった！`, 'item');
         showToast('防御力が1上がった！');
-      } else if (item.spriteKey === 'charm' || item.spriteKey === 'bell') {
+      } else if (item.spriteKey === 'bell') {
         updatedPlayer.gold += 10;
         addLog(`${item.name}が輝き、10Gを得た。`, 'item');
       } else {
@@ -906,11 +948,12 @@ export default function App() {
   }, []);
 
   const isStandingOnStairs = player.x === stairsPos.x && player.y === stairsPos.y;
+  const areaName = floor === 30 ? '魔王の玉座' : floor < 10 ? '忘れられた地下迷宮' : floor < 20 ? '氷結の地下回廊' : floor < 30 ? '灼熱の魔境' : floor < 40 ? '未知の深層' : `${Math.floor((floor - 1) / 10) * 10}階層の深淵`;
 
   return (
     <div className="w-full h-[100dvh] bg-slate-950 text-slate-100 flex flex-col overflow-hidden font-sans">
       {/* 1. Title Screen */}
-      {gameState === 'TITLE' && <TitleScreen onStartGame={handleStartGame} />}
+      {gameState === 'TITLE' && <TitleScreen onStartGame={handleStartGame} bestFloor={bestFloor} onContinue={localStorage.getItem('neko-dungeon-save') ? handleResumeGame : undefined} />}
 
       {/* 2. Playing / Main Game View */}
       {gameState !== 'TITLE' && (
@@ -919,6 +962,7 @@ export default function App() {
           <HUD
             player={player}
             floor={floor}
+            areaName={areaName}
             isMuted={isMuted}
             onToggleMute={handleToggleMute}
             onOpenLogs={() => setShowLogModal(true)}
@@ -1012,7 +1056,7 @@ export default function App() {
       )}
 
       {gameState === 'GAME_CLEAR' && (
-        <GameClearModal player={player} onRestart={handleStartGame} />
+        <GameClearModal player={player} onContinue={() => { setGameState('PLAYING'); setupFloor(31, player); }} />
       )}
     </div>
   );

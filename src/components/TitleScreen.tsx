@@ -5,9 +5,11 @@ import titleArtPath from '../assets/images/タイトル_猫ダンジョン_ChatG
 
 interface TitleScreenProps {
   onStartGame: () => void;
+  bestFloor: number;
+  onContinue?: () => void;
 }
 
-export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartGame }) => {
+export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartGame, bestFloor, onContinue }) => {
   return (
     <div className="w-full h-[100dvh] bg-[#101115] text-slate-100 flex flex-col items-center justify-between p-4 max-w-xl mx-auto select-none overflow-y-auto">
       {/* Top Branding Header */}
@@ -19,7 +21,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartGame }) => {
           />
           <span>本格ターン制ダンジョン探索ローグライク</span>
         </div>
-        <h1 className="sr-only">NEKO DUNGEON</h1>
+        <h1 className="text-3xl font-black text-amber-300">NEKO DUNGEON</h1>
+        <p className="mt-2 text-lg font-bold text-white">地下30階を目指せ！</p>
+        <p className="text-sm text-amber-200">30階到達で第一目標達成</p>
+        <p className="mt-1 text-xs font-bold text-sky-200">BEST SCORE：最高到達階 {bestFloor}F</p>
+        <p className="text-xs text-slate-400">GOAL：30F ダンジョン制覇</p>
       </div>
 
       <div className="w-full max-w-[420px] h-[min(36vh,420px)] min-h-[200px] flex items-center justify-center overflow-hidden border border-[#3c2857] bg-[#090713] p-1">
@@ -59,6 +65,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartGame }) => {
 
       {/* Action Button */}
       <div className="w-full py-3 space-y-1.5">
+        {onContinue && <button onClick={onContinue} className="w-full max-w-[420px] py-2 text-sm font-bold text-sky-200 border border-sky-700">保存データから再開</button>}
         <button
           onClick={onStartGame}
           className="w-full max-w-[420px] bg-[#a94d28] hover:bg-[#bd6337] text-white font-black text-lg py-3.5 px-6 active:scale-98 transition-all flex items-center justify-center gap-2 border border-[#e39a56]"

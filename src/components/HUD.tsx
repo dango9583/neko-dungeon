@@ -6,6 +6,7 @@ import { GAME_SPRITES, getSpriteBackgroundStyle, SpriteRect } from '../data/spri
 interface HUDProps {
   player: Player;
   floor: number;
+  areaName: string;
   isMuted: boolean;
   onToggleMute: () => void;
   onOpenLogs?: () => void;
@@ -16,6 +17,7 @@ interface HUDProps {
 export const HUD: React.FC<HUDProps> = ({
   player,
   floor,
+  areaName,
   isMuted,
   onToggleMute,
   onOpenLogs,
@@ -34,6 +36,7 @@ export const HUD: React.FC<HUDProps> = ({
         <div className="flex items-center gap-2">
           {miniMap}
           <div className="px-2 py-1 bg-[#29251f] border border-[#86704e] text-amber-200 font-black text-sm leading-none">{floor}F</div>
+          <div className="hidden sm:block text-[11px] text-slate-400 truncate max-w-36">{areaName}</div>
           <div className="text-xs font-semibold text-slate-300">Lv.{player.level} <span className="text-slate-500">{player.exp}/{player.expToNext}</span></div>
           <div className="flex items-center gap-1 text-xs text-yellow-200 font-bold"><Coins size={13} /><span>{player.gold} G</span></div>
         </div>

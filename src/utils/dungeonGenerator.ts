@@ -215,11 +215,15 @@ export function generateDungeon(floorNumber: number): DungeonData {
 
   // Spawn Items (Variety of Food, Herbs, Wands, Scrolls, Pots)
   const items: Item[] = [];
-  const itemKeys = Object.keys(ITEM_TEMPLATES);
+  const potionKeys = ['potion_small', 'potion_medium', 'potion_large'];
+  const itemKeys = Object.keys(ITEM_TEMPLATES).filter((key) => !potionKeys.includes(key));
 
   for (let i = 0; i < config.itemCount && spawnPositions.length > 0; i++) {
     const pos = spawnPositions.pop()!;
-    const randomKey = itemKeys[Math.floor(Math.random() * itemKeys.length)];
+    const potionRoll = Math.random();
+    const randomKey = potionRoll < 0.12
+      ? (Math.random() < 0.55 ? 'potion_small' : Math.random() < 0.67 ? 'potion_medium' : 'potion_large')
+      : itemKeys[Math.floor(Math.random() * itemKeys.length)];
     const template = ITEM_TEMPLATES[randomKey];
 
     items.push({

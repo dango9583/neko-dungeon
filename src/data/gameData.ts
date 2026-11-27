@@ -203,18 +203,15 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   healing_pot: {
     name: '回復の壺', category: 'pot', description: 'HPを回復する不思議な壺。', icon: '🏺', spriteKey: 'healing_pot', healAmount: 45,
   },
-  key: {
-    name: '小さな鍵', category: 'utility', description: '古い扉を開ける鍵。', icon: '🔑', spriteKey: 'key',
-  },
   golden_bell: {
     name: '金の鈴', category: 'utility', description: '猫のお守りになる鈴。', icon: '🔔', spriteKey: 'bell',
   },
   ring: {
     name: '守りの指輪', category: 'utility', description: '身につけると守りが固くなる指輪。', icon: '💍', spriteKey: 'ring',
   },
-  charm: {
-    name: 'お守り', category: 'utility', description: '幸運を呼ぶ小さなお守り。', icon: '🧿', spriteKey: 'charm',
-  },
+  potion_small: { name: '小回復ポーション', category: 'herb', description: 'HPを20回復する。', icon: '🧪', spriteKey: 'herb', healAmount: 20, effectType: 'heal' },
+  potion_medium: { name: '中回復ポーション', category: 'herb', description: 'HPを40回復する。', icon: '⚗️', spriteKey: 'herb', healAmount: 40, effectType: 'heal' },
+  potion_large: { name: '大回復ポーション', category: 'herb', description: 'HPを65回復する。', icon: '🧴', spriteKey: 'herb', healAmount: 65, effectType: 'heal' },
   arrows: {
     name: '木の矢', category: 'utility', description: '投げると前方の敵にダメージ。', icon: '➶', spriteKey: 'arrow',
   },
