@@ -192,19 +192,11 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     spriteKey: 'scroll',
     effectType: 'explosion_scroll',
   },
-  pot_storage: {
-    name: '保存の壺',
-    category: 'pot',
-    description: '中にアイテムを入れて持ち歩ける魔法の壺。（容量: 4）',
-    icon: '🏺',
-    spriteKey: 'empty_pot',
-    potCapacity: 4,
-  },
   healing_pot: {
     name: '回復の壺', category: 'pot', description: 'HPを回復する不思議な壺。', icon: '🏺', spriteKey: 'healing_pot', healAmount: 45,
   },
   golden_bell: {
-    name: '金の鈴', category: 'utility', description: '猫のお守りになる鈴。', icon: '🔔', spriteKey: 'bell',
+    name: '金の鈴', category: 'utility', description: '使うと10Gを得る金の鈴。', icon: '🔔', spriteKey: 'bell',
   },
   ring: {
     name: '守りの指輪', category: 'utility', description: '身につけると守りが固くなる指輪。', icon: '💍', spriteKey: 'ring',
@@ -253,10 +245,10 @@ export function getFloorConfig(floorNumber: number): FloorConfig {
     minRooms: Math.min(7, 3 + Math.floor((depth - 1) / 5)),
     maxRooms: Math.min(8, 4 + Math.floor((depth - 1) / 5)),
     enemyTypes: ENEMY_TIERS[tier],
-    enemyCount: isBossFloor ? 0 : Math.min(12, 3 + Math.floor((depth - 1) / 2)),
+    enemyCount: Math.min(12, 3 + Math.floor((depth - 1) / 2)),
     itemCount: Math.min(7, 4 + Math.floor((depth - 1) / 6)),
     isBossFloor,
-    bossType: isBossFloor ? BOSS_ROTATION[(depth / 5 - 1) % BOSS_ROTATION.length] : undefined,
+    bossType: isBossFloor ? (depth === 30 ? 'dark_neko' : BOSS_ROTATION[(depth / 5 - 1) % BOSS_ROTATION.length]) : undefined,
   };
 }
 

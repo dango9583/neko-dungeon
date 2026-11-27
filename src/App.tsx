@@ -11,7 +11,7 @@ import {
   FloatingText,
   Trap,
 } from './types/game';
-import { ENEMY_TEMPLATES, INITIAL_PLAYER } from './data/gameData';
+import { ENEMY_TEMPLATES, INITIAL_PLAYER, ITEM_TEMPLATES } from './data/gameData';
 import { generateDungeon, getNextStepTowards, Room } from './utils/dungeonGenerator';
 import { computeVisibility, hasLineOfSight } from './utils/visibility';
 import { soundManager } from './utils/sound';
@@ -97,6 +97,22 @@ export default function App() {
     poseTimer.current = setTimeout(() => setPlayerPose('idle'), 180);
   }, []);
 
+  const finishFinalBoss = useCallback((boss: Enemy, winner: Player) => {
+    if (floor !== 30 || !boss.isBoss || boss.type !== 'dark_neko') return false;
+    setPlayer(winner);
+    setCleared30(true);
+    try {
+      localStorage.setItem('neko-dungeon-cleared-30', 'true');
+      localStorage.setItem('neko-dungeon-clear-date', new Date().toISOString());
+    } catch {
+      // The in-memory clear state still works when browser storage is unavailable.
+    }
+    setGameState('GAME_CLEAR');
+    soundManager.playVictory();
+    addLog('最終ボスを撃破した！ DUNGEON CLEAR!', 'boss');
+    return true;
+  }, [floor, addLog]);
+
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
     window.setTimeout(() => setToastMessage((current) => current === message ? '' : current), 1900);
@@ -169,11 +185,6 @@ export default function App() {
         localStorage.setItem('neko-dungeon-best-floor', String(next));
         return next;
       });
-      if (targetFloor === 30 && !cleared30) {
-        setCleared30(true);
-        localStorage.setItem('neko-dungeon-cleared-30', 'true');
-        setGameState('GAME_CLEAR');
-      }
       soundManager.playStairs();
       addLog(`【${targetFloor}階】へ進んだ！`, 'stairs');
       showToast(`【${targetFloor}階】へ進んだ！`);
@@ -217,11 +228,14 @@ export default function App() {
       if (!raw) return;
       const save = JSON.parse(raw);
       if (save.version !== 1 || !Array.isArray(save.grid) || !save.player) throw new Error('invalid save');
-      setFloor(save.floor); setPlayer(save.player); setInventory((save.inventory || []).filter((item: Item) => item.spriteKey !== 'key' && item.spriteKey !== 'charm')); setEnemies(save.enemies || []);
-      setItems((save.items || []).filter((item: Item) => item.spriteKey !== 'key' && item.spriteKey !== 'charm'));
+      const keepCurrentItems = (items: unknown) => Array.isArray(items) ? items.filter((item: Item) => Object.values(ITEM_TEMPLATES).some((template) => template.name === item?.name)) : [];
+      setFloor(save.floor); setPlayer(save.player); setInventory(keepCurrentItems(save.inventory)); setEnemies(Array.isArray(save.enemies) ? save.enemies : []);
+      setItems(keepCurrentItems(save.items));
       setTraps(save.traps || []); setGrid(save.grid); setGridWidth(save.gridWidth); setGridHeight(save.gridHeight);
       setStairsPos(save.stairsPos); setRooms(save.rooms || []); setExploredGrid(save.exploredGrid || []);
-      setTurnCount(save.turnCount || 0); setCleared30(Boolean(save.cleared30)); setBestFloor(Math.max(bestFloor, save.bestFloor || 1));
+      setTurnCount(save.turnCount || 0);
+      setCleared30(Boolean(save.cleared30) || localStorage.getItem('neko-dungeon-cleared-30') === 'true');
+      setBestFloor(Math.max(bestFloor, save.bestFloor || 1));
       setGameState('PLAYING'); updateVisibilityState(save.grid, save.gridWidth, save.gridHeight, save.player, save.rooms || [], false);
     } catch {
       showToast('保存データを読み込めませんでした');
@@ -501,6 +515,12 @@ export default function App() {
             hp: newHp,
           };
 
+          if (targetEnemy.isBoss && finishFinalBoss(targetEnemy, updatedPlayer)) {
+            setPlayer(updatedPlayer);
+            setEnemies(updatedEnemies);
+            return;
+          }
+
           if (targetEnemy.isBoss) {
             const stairGrid = revealBossStairs(targetEnemy, grid);
             setPlayer(updatedPlayer);
@@ -572,7 +592,7 @@ export default function App() {
 
       processTurnEnd(updatedPlayer, enemies, grid, gridWidth, gridHeight, rooms, isFullyIlluminated);
     },
-    [gameState, player, enemies, items, traps, inventory, grid, gridWidth, gridHeight, stairsPos, rooms, isFullyIlluminated, addLog, addFloatingText, animatePlayer, revealBossStairs, showToast, processTurnEnd]
+    [gameState, floor, player, enemies, items, traps, inventory, grid, gridWidth, gridHeight, stairsPos, rooms, isFullyIlluminated, addLog, addFloatingText, animatePlayer, revealBossStairs, showToast, processTurnEnd, finishFinalBoss]
   );
 
   // Wait / Pass Turn
@@ -745,25 +765,12 @@ export default function App() {
       }
     }
     else if (item.category === 'pot') {
-      if (item.spriteKey === 'empty_pot') {
-        try {
-          localStorage.setItem('neko-dungeon-save', JSON.stringify({ version: 1, floor, player: updatedPlayer, inventory: updatedInventory.filter((entry) => entry.spriteKey !== 'key' && entry.spriteKey !== 'charm'), enemies, items: items.filter((entry) => entry.spriteKey !== 'key' && entry.spriteKey !== 'charm'), traps, grid, gridWidth, gridHeight, stairsPos, rooms, exploredGrid, turnCount, cleared30, bestFloor }));
-          addLog('保存の壺に冒険の記録を保存した！', 'item');
-          showToast('冒険を保存しました');
-        } catch {
-          updatedInventory = inventory;
-          addLog('保存に失敗した。空き容量やブラウザー設定を確認してください。', 'warning');
-          showToast('保存に失敗しました');
-        }
-      } else if (item.spriteKey === 'healing_pot') {
+      if (item.spriteKey === 'healing_pot') {
         const heal = item.healAmount || 45;
         const actualHeal = Math.min(updatedPlayer.maxHp - updatedPlayer.hp, heal);
         updatedPlayer.hp = Math.min(updatedPlayer.maxHp, updatedPlayer.hp + heal);
         addLog(`${item.name}を使った！ HPが ${actualHeal} 回復した！`, 'item');
         addFloatingText(player.x, player.y, `HP+${actualHeal}`, '#22c55e');
-      } else {
-        updatedInventory = inventory;
-        addLog(`${item.name}にはアイテムが入っていない。`, 'info');
       }
     }
     else if (item.category === 'utility') {
@@ -780,7 +787,13 @@ export default function App() {
       }
     }
 
+    updatedEnemies = updatedEnemies.filter((enemy) => enemy.hp > 0);
     const defeatedBoss = enemies.find((enemy) => enemy.isBoss && !updatedEnemies.some((nextEnemy) => nextEnemy.id === enemy.id));
+    if (defeatedBoss && finishFinalBoss(defeatedBoss, updatedPlayer)) {
+      setInventory(updatedInventory);
+      setEnemies(updatedEnemies);
+      return;
+    }
     if (defeatedBoss) updatedGrid = revealBossStairs(defeatedBoss, grid);
 
     setInventory(updatedInventory);
@@ -859,6 +872,10 @@ export default function App() {
     }
 
     const defeatedBoss = enemies.find((enemy) => enemy.isBoss && !updatedEnemies.some((nextEnemy) => nextEnemy.id === enemy.id));
+    if (defeatedBoss && finishFinalBoss(defeatedBoss, player)) {
+      setEnemies(updatedEnemies);
+      return;
+    }
     const updatedGrid = defeatedBoss ? revealBossStairs(defeatedBoss, grid) : grid;
     setEnemies(updatedEnemies);
     setGameState('PLAYING');
@@ -949,6 +966,15 @@ export default function App() {
 
   const isStandingOnStairs = player.x === stairsPos.x && player.y === stairsPos.y;
   const areaName = floor === 30 ? '魔王の玉座' : floor < 10 ? '忘れられた地下迷宮' : floor < 20 ? '氷結の地下回廊' : floor < 30 ? '灼熱の魔境' : floor < 40 ? '未知の深層' : `${Math.floor((floor - 1) / 10) * 10}階層の深淵`;
+
+  useEffect(() => {
+    if (gameState === 'TITLE' || grid.length === 0) return;
+    try {
+      localStorage.setItem('neko-dungeon-save', JSON.stringify({ version: 1, floor, player, inventory, enemies, items, traps, grid, gridWidth, gridHeight, stairsPos, rooms, exploredGrid, turnCount, cleared30, bestFloor }));
+    } catch {
+      // Progress records remain intact if browser storage is unavailable.
+    }
+  }, [gameState, floor, player, inventory, enemies, items, traps, grid, gridWidth, gridHeight, stairsPos, rooms, exploredGrid, turnCount, cleared30, bestFloor]);
 
   return (
     <div className="w-full h-[100dvh] bg-slate-950 text-slate-100 flex flex-col overflow-hidden font-sans">

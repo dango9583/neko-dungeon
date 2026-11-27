@@ -136,17 +136,14 @@ export const GAME_SPRITES = {
     honey: sprite(437, 650, 60, 50),
     bread: sprite(509, 650, 66, 50),
     healing_pot: sprite(25, 730, 64, 62),
-    empty_pot: sprite(100, 730, 62, 62),
     scroll: sprite(170, 730, 66, 62),
     warp_scroll: sprite(170, 730, 66, 62),
     wand: sprite(315, 730, 66, 62),
-    key: sprite(390, 730, 66, 62),
     bell: sprite(460, 730, 66, 62),
     ring: sprite(530, 730, 62, 62),
     bomb: sprite(25, 810, 62, 62),
     arrow: sprite(92, 810, 62, 62),
     book: sprite(390, 810, 66, 62),
-    charm: sprite(460, 810, 66, 62),
   },
   effects: {
     slash: sprite(635, 650, 62, 58),
@@ -236,7 +233,7 @@ export const ITEM_SPRITES: Record<ItemCategory, keyof typeof GAME_SPRITES.items>
   wand: 'wand',
   scroll: 'scroll',
   pot: 'healing_pot',
-  utility: 'key',
+  utility: 'bell',
 };
 
 export function getPlayerSprite(direction: Direction, pose: PlayerPose = 'idle'): SpriteRect {
